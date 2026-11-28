@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arbre généalogique : application de bureau</title>
+  <meta name="description" content="Application de bureau pour construire des arbres généalogiques. Téléchargement pour Linux (.deb) et Windows (.exe)." />
+  <style>
+    :root {
+      --bg: #e8ece6; --panel: #f6f8f4; --ink: #1d2a27; --muted: #5d6b66; --line: #c3cdc6;
+      --accent: #2c5d63; --accent-ink: #fff; --male: #4f7f8f; --female: #a45a73; --gold: #c9902b;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16201e; --panel: #1e2b28; --ink: #e4ebe6; --muted: #93a39c; --line: #34463f;
+        --accent: #6fb3ba; --accent-ink: #10201f; --male: #6fa3b4; --female: #cf86a0; --gold: #e0aa45;
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    .wrap { width: min(1040px, 100% - 40px); margin-inline: auto; }
+    header { padding: 18px 0; border-bottom: 1px solid var(--line); }
+    header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { font: 600 20px var(--serif); text-decoration: none; color: var(--ink); }
+    nav { display: flex; gap: 20px; }
+    nav a { text-decoration: none; color: var(--muted); }
+    nav a:hover { color: var(--ink); }
+
+    .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 56px 0 40px; }
+    h1 { font: 600 clamp(34px, 5vw, 52px)/1.1 var(--serif); margin: 0 0 16px; letter-spacing: -.01em; }
+    .lead { color: var(--muted); font-size: 18px; margin: 0 0 24px; max-width: 46ch; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.ghost { border-color: var(--line); color: var(--ink); background: transparent; }
+    .btn.ghost:hover { background: var(--panel); }
+    .btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+    .ver { color: var(--muted); font-size: 14px; }
+    #tree { width: 100%; height: auto; max-height: 420px; }
+    #tree .edge { stroke: var(--muted); fill: none; stroke-linecap: round; opacity: .65; }
+    #tree .m { fill: var(--male); } #tree .f { fill: var(--female); } #tree .g { fill: var(--gold); }
+
+    section { padding: 40px 0; }
+    h2 { font: 600 28px/1.2 var(--serif); margin: 0 0 20px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: grid; gap: 12px; align-content: start; }
+    .card h3 { margin: 0; font: 600 20px var(--serif); }
+    .meta { color: var(--muted); font-size: 14px; margin: 0; }
+    pre { margin: 0; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 13px; }
+    .card.rec { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); margin-left: 8px; vertical-align: middle; }
+
+    .features { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 28px; }
+    .features li { padding-left: 14px; border-left: 3px solid var(--line); }
+    .features strong { display: block; font-family: var(--serif); }
+    .features span { color: var(--muted); font-size: 15px; }
+    ol.steps { padding-left: 20px; display: grid; gap: 8px; }
+    footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 14px; }
+
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; padding-top: 32px; }
+      .cards, .features { grid-template-columns: 1fr; }
+      nav { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#">Arbre généalogique</a>
+      <nav>
+        <a href="#telecharger">Télécharger</a>
+        <a href="#fonctions">Fonctions</a>
+        <a href="#maj">Mises à jour</a>
+        <a id="gh-link" href="#">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Votre famille, branche par branche.</h1>
+        <p class="lead">Une application de bureau pour construire l’arbre généalogique de n’importe qui : parents, frères et sœurs, unions multiples, enfants, photos et tribus. Vos données restent sur votre ordinateur.</p>
+        <div class="cta">
+          <a id="hero-dl" class="btn primary" href="#telecharger">Télécharger</a>
+          <a id="all-releases" class="btn ghost" href="#">Toutes les versions</a>
+        </div>
+        <p id="hero-ver" class="ver" aria-live="polite">Recherche de la dernière version…</p>
+      </div>
+      <svg id="tree" viewBox="0 0 400 400" role="img" aria-label="Illustration d’un arbre généalogique"></svg>
+    </div>
+
+    <section id="telecharger">
+      <h2>Télécharger</h2>
+      <div class="cards">
+        <article class="card" id="card-deb">
+          <h3>Linux · .deb</h3>
+          <p class="meta" data-meta>Paquet .deb (Debian, Ubuntu, Kali…). Mise à jour manuelle.</p>
+          <a class="btn primary" data-btn href="#" aria-disabled="true">Télécharger le .deb</a>
+          <pre><code data-cmd>sudo apt install ./arbre-genealogique_*_amd64.deb</code></pre>
+        </article>
+        <article class="card" id="card-appimage">
+          <h3>Linux · AppImage <span class="badge" hidden>Recommandé</span></h3>
+          <p class="meta" data-meta>Fonctionne sur la plupart des distributions. Mise à jour automatique.</p>
+          <a class="btn primary" data-btn href="#" aria-disabled="true">Télécharger l’AppImage</a>
+          <pre><code data-cmd>chmod +x arbre-genealogique-*.AppImage &amp;&amp; ./arbre-genealogique-*.AppImage</code></pre>
+          <p class="meta">Si l’AppImage ne se lance pas : <code>sudo apt install libfuse2</code>.</p>
+        </article>
+        <article class="card" id="card-exe">
+          <h3>Windows <span class="badge" hidden>Recommandé</span></h3>
+          <p class="meta" data-meta>Installateur .exe (Windows 10 et 11, 64 bits)</p>
+          <a class="btn primary" data-btn href="#" aria-disabled="true">Télécharger le .exe</a>
+          <p class="meta">L’application n’est pas signée : si Windows affiche un avertissement, cliquez sur « Informations complémentaires », puis « Exécuter quand même ».</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="fonctions">
+      <h2>Ce que fait l’application</h2>
+      <ul class="features">
+        <li><strong>Monter ou descendre</strong><span>Partez d’une personne, remontez aux grands-parents ou descendez aux petits-enfants.</span></li>
+        <li><strong>Des règles de cohérence</strong><span>Pas d’enfant sans père et mère, pas de boucle, dates vérifiées, unions entre parents refusées.</span></li>
+        <li><strong>Plusieurs unions</strong><span>Un père ou une mère peut avoir plusieurs unions, avec les demi-frères et demi-sœurs.</span></li>
+        <li><strong>Mode photo</strong><span>Une photo ronde pour chaque personne, ou une icône selon le sexe à défaut.</span></li>
+        <li><strong>Tribus</strong><span>Transmises par le père, puis par la mère, avec les lignées des grands-pères.</span></li>
+        <li><strong>Clair ou sombre</strong><span>Deux thèmes, zoom sur l’arbre, export et import en JSON.</span></li>
+      </ul>
+    </section>
+
+    <section id="maj">
+      <h2>Mettre à jour</h2>
+      <p>L’application cherche une nouvelle version au démarrage, puis dès que la connexion internet revient.</p>
+      <ol class="steps">
+        <li><strong>Windows</strong> : la mise à jour se télécharge en arrière-plan, puis s’installe toute seule à la fermeture de l’application (ou tout de suite avec « Redémarrer maintenant »). Aucune désinstallation n’est nécessaire.</li>
+        <li><strong>Linux (AppImage)</strong> : comme sous Windows, la mise à jour se télécharge en arrière-plan et le fichier est remplacé automatiquement.</li>
+        <li><strong>Linux (.deb)</strong> : l’application signale la nouvelle version. Téléchargez le .deb, puis lancez <code>sudo apt install ./le-nouveau-fichier.deb</code>.</li>
+      </ol>
+      <p class="meta">Vos arbres et vos photos sont conservés lors d’une mise à jour.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap"><span id="foot">Arbre généalogique</span></div>
+  </footer>
+
+  <script>
+    // ⚠️ Remplacez VOTRE-PSEUDO par votre nom d'utilisateur GitHub
+    const REPO = 'Jean-TSHIKAKU421/arbre-genealogique';
+
+    const $ = (s, r = document) => r.querySelector(s);
+    const home = `https://github.com/${REPO}`;
+    $('#gh-link').href = home;
+    $('#all-releases').href = `${home}/releases`;
+    $('#foot').textContent = `Arbre généalogique · ${new Date().getFullYear()}`;
+
+    const ua = navigator.userAgent;
+    const os = /Windows/.test(ua) ? 'exe' : /Linux/.test(ua) && !/Android/.test(ua) ? 'appimage' : '';
+    if (os) $(`#card-${os} .badge`).hidden = false;
+    if (os) $(`#card-${os}`).classList.add('rec');
+
+    const mb = (b) => `${Math.round(b / 1048576)} Mo`;
+    const fallback = () => {
+      for (const id of ['deb', 'appimage', 'exe']) {
+        const b = $(`#card-${id} [data-btn]`);
+        b.href = `${home}/releases/latest`;
+        b.removeAttribute('aria-disabled');
+        b.textContent = 'Voir sur GitHub';
+      }
+      $('#hero-ver').textContent = 'Impossible de lire la dernière version : ouvrez la page des téléchargements GitHub.';
+      $('#hero-dl').href = `${home}/releases/latest`;
+    };
+
+    async function load() {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) throw new Error(r.status);
+        const rel = await r.json();
+        const version = String(rel.tag_name || '').replace(/^v/, '');
+        const date = new Date(rel.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+        let found = {};
+        for (const [id, ext, label] of [['deb', '.deb', '.deb'], ['appimage', '.appimage', 'AppImage'], ['exe', '.exe', '.exe']]) {
+          const a = (rel.assets || []).find((x) => x.name.toLowerCase().endsWith(ext));
+          const card = $(`#card-${id}`);
+          const btn = $('[data-btn]', card);
+          if (!a) { btn.textContent = 'Bientôt disponible'; continue; }
+          found[id] = a;
+          btn.href = a.browser_download_url;
+          btn.removeAttribute('aria-disabled');
+          btn.textContent = `Télécharger (${label}, ${mb(a.size)})`;
+          if (id === 'exe') $('[data-meta]', card).textContent = `Version ${version} · ${date}`;
+          const cmd = $('[data-cmd]', card);
+          if (cmd) cmd.textContent = id === 'deb' ? `sudo apt install ./${a.name}` : `chmod +x ${a.name} && ./${a.name}`;
+        }
+        $('#hero-ver').textContent = `Dernière version : ${version} (${date})`;
+        const pick = found[os] || found.appimage || found.deb || found.exe;
+        if (pick) {
+          $('#hero-dl').href = pick.browser_download_url;
+          $('#hero-dl').textContent = os === 'exe' ? 'Télécharger pour Windows' : os === 'appimage' ? 'Télécharger pour Linux' : 'Télécharger';
+        }
+      } catch { fallback(); }
+    }
+    load();
+
+    // Illustration : petit arbre dont les nœuds sont des personnes
+    (function drawTree() {
+      let s = 7;
+      const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = $('#tree');
+      const add = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); };
+      const grow = (x, y, a, len, w, d) => {
+        const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+        add('line', { class: 'edge', x1: x, y1: y, x2, y2, 'stroke-width': w });
+        if (d === 0) {
+          const q = rand();
+          add('circle', { class: q < 0.12 ? 'g' : q < 0.56 ? 'm' : 'f', cx: x2, cy: y2, r: 6 + rand() * 3 });
+          return;
+        }
+        const sp = 0.4 + rand() * 0.25;
+        grow(x2, y2, a - sp, len * (0.72 + rand() * 0.08), w * 0.7, d - 1);
+        grow(x2, y2, a + sp, len * (0.72 + rand() * 0.08), w * 0.7, d - 1);
+      };
+      grow(200, 380, -Math.PI / 2, 95, 9, 5);
+    })();
+  </script>
+</body>
+</html>
