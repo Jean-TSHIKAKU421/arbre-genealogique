@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 
 const TAU = Math.PI * 2;
 const COLORS = { wood: '#c9a27a', root: '#9c7b58', leaf: '#58b394', leaf2: '#8fd6b8', gold: '#e0aa45' };
-const TOTAL = 4200; // durée avant la sortie (ms)
+const MIN = 6500; // durée minimale d'affichage (ms)
+const MAX = 14000; // garde-fou si le chargement traîne
+const SAP = 3300; // moment où la « sève » monte dans l'arbre
 
 const rng = (seed) => {
   let s = seed >>> 0;
@@ -72,8 +74,11 @@ function treePoints() {
   return pts.map((p) => ({ kind: p.kind, x: (p.x - minX) * s + (1 - sx * s) / 2, y: (p.y - minY) * s + (1 - sy * s) / 2 }));
 }
 
-export default function Splash({ onDone }) {
+export default function Splash({ onDone, ready = true }) {
   const ref = useRef(null);
+  const barRef = useRef(null);
+  const readyRef = useRef(ready);
+  useEffect(() => { readyRef.current = ready; }, [ready]);
   const [leaving, setLeaving] = useState(false);
   const finished = useRef(false);
 
@@ -81,14 +86,15 @@ export default function Splash({ onDone }) {
     if (finished.current) return;
     finished.current = true;
     setLeaving(true);
-    setTimeout(onDone, 600);
+    setTimeout(onDone, 800);
   };
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      onDone();
-      return;
-    }
+    // « Mouvement réduit » : arbre déjà formé, sans animation, mais l'écran reste affiché
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const min = calm ? 2600 : MIN;
+    const onKey = (e) => ['Enter', 'Escape', ' '].includes(e.key) && finish();
+    window.addEventListener('keydown', onKey);
     const canvas = ref.current;
     const ctx = canvas.getContext('2d');
     let w, h, box, ox, oy, raf;
@@ -125,13 +131,20 @@ export default function Splash({ onDone }) {
 
     const t0 = performance.now();
     const frame = (now) => {
-      const t = now - t0;
+      const el = now - t0;
+      const t = calm ? 1e5 : el;
+      const tt = calm ? 0 : el;
+      const k = (el - SAP) / 1700;
+      const yw = calm || k < 0 || k > 1.1 ? -9 : 1 - k; // hauteur de la vague de sève (0 = cime)
       ctx.clearRect(0, 0, w, h);
       const far = Math.max(w, h) * 0.6;
       const scale = Math.max(0.8, box / 520);
       for (const [kind, arr] of Object.entries(byKind)) {
+        const glow = kind === 'leaf' || kind === 'leaf2' || kind === 'gold';
+        ctx.shadowColor = COLORS[kind];
+        ctx.shadowBlur = glow ? 9 * scale : 0;
         ctx.fillStyle = COLORS[kind];
-        ctx.globalAlpha = kind === 'leaf' || kind === 'leaf2' ? 0.82 + 0.18 * Math.sin(t * 0.003) : kind === 'gold' ? 0.65 + 0.35 * Math.sin(t * 0.005 + 1) : 0.95;
+        ctx.globalAlpha = kind === 'leaf' || kind === 'leaf2' ? 0.82 + 0.18 * Math.sin(tt * 0.003) : kind === 'gold' ? 0.65 + 0.35 * Math.sin(tt * 0.005 + 1) : 0.95;
         const r = (kind === 'wood' || kind === 'root' ? 1.6 : 2.1) * scale;
         ctx.beginPath();
         for (const p of arr) {
@@ -144,31 +157,61 @@ export default function Splash({ onDone }) {
           const bend = Math.sin(e0 * Math.PI) * p.curve;
           let x = sx0 + (tx - sx0) * e - (ty - sy0) * bend;
           let y = sy0 + (ty - sy0) * e + (tx - sx0) * bend;
-          if (e0 === 1) {
-            x += Math.sin(t * 0.002 + p.ph) * 0.9;
-            y += Math.cos(t * 0.0022 + p.ph) * 0.9;
+          if (e0 === 1 && !calm) {
+            x += Math.sin(tt * 0.002 + p.ph) * 0.9;
+            y += Math.cos(tt * 0.0022 + p.ph) * 0.9;
           }
+          p.cx = x;
+          p.cy = y;
           ctx.moveTo(x + r, y);
           ctx.arc(x, y, r, 0, TAU);
         }
         ctx.fill();
       }
+      ctx.shadowBlur = 0;
+      if (yw > -5) {
+        // la sève : une lueur claire qui monte du tronc jusqu'à la cime
+        ctx.fillStyle = '#ffeec2';
+        for (const arr of Object.values(byKind)) {
+          for (const p of arr) {
+            const d = Math.abs(p.y - yw);
+            if (d > 0.07 || p.cx == null) continue;
+            const g = 1 - d / 0.07;
+            ctx.globalAlpha = 0.9 * g;
+            ctx.beginPath();
+            ctx.arc(p.cx, p.cy, 1.8 * scale * (1 + 1.6 * g), 0, TAU);
+            ctx.fill();
+          }
+        }
+      }
       ctx.globalAlpha = 1;
-      if (t > TOTAL) finish();
-      if (!finished.current || t < TOTAL + 700) raf = requestAnimationFrame(frame);
+      const q = Math.min(1, el / min);
+      if (barRef.current) barRef.current.style.transform = `scaleX(${calm ? 1 : Math.min(readyRef.current ? 1 : 0.94, 1 - (1 - q) * (1 - q))})`;
+      if ((el > min && readyRef.current) || el > MAX) finish();
+      if (!finished.current || el < min + 1500) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('keydown', onKey);
     };
   }, []); // eslint-disable-line
 
   return (
     <div className={`splash${leaving ? ' leaving' : ''}`} onClick={finish} role="presentation">
       <canvas ref={ref} />
-      <h1 className="splash-title">Arbre généalogique</h1>
+      <div className="splash-brand">
+        <h1 className="splash-title" aria-label="Arbre généalogique">
+          {[...'Arbre généalogique'].map((c, i) => (
+            <i key={i} aria-hidden="true" style={{ animationDelay: `${2000 + i * 55}ms` }}>{c === ' ' ? '\u00a0' : c}</i>
+          ))}
+        </h1>
+        <p className="splash-sub">Votre famille, branche par branche.</p>
+        <div className="splash-bar"><span ref={barRef} /></div>
+      </div>
+      <small className="splash-skip">Cliquez pour passer</small>
     </div>
   );
 }

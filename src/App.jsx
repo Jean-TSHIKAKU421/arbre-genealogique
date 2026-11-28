@@ -374,7 +374,7 @@ export default function App() {
       )}
 
       {modal && <ActionModal modal={modal} db={db} act={act} onClose={() => setModal(null)} />}
-      {splash && <Splash onDone={() => setSplash(false)} />}
+      {splash && <Splash ready={loaded} onDone={() => setSplash(false)} />}
     </div>
   );
 }
